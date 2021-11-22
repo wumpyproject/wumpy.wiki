@@ -51,24 +51,23 @@ that raised this error.
 After considering other API wrapper's event handling behaviour let's take a
 look at what the final API for Wumpy will be.
 
-### Introspection
+### Invocation and Introspection
 
 Error handlers are very similar to event handlers, but the systems will be kept
 separate. This is so that commands and event listeners don't allow just about
 any event to be registered (which won't ever be dispatched either).
 
-Error handlers should take one argument - an object with different attributes
-with context regarding how the error was raised - which is also a generic.
+Error handlers are called with two arguments, the former is the event or
+interaction used to dispatch the callback and the latter is the `Exception`
+subclass that was raised.
 
-This generic is satisfied with the exception subclass that the error handler,
-this allows error handlers to split up neatly by having them handle different
-errors.
+This means that the second argument will be introspected to see what subclass
+the handler wants to handle.
 
 ## Error Handler Order
 
 Compared to other wrappers error handlers will be called until the error has
-been considered handled. That is, an error handler can re-raise the error again
-to have it continue to propogate to other error handlers.
+been considered handled.
 
 This means that for the best experience error handlers should be called in the
 reverse order of how "broad" they are considered. For example, an error handler
@@ -98,4 +97,26 @@ the error, making the final code look like this:
 l = [...]  # List of Exception subclasses
 l.sort(key=str)
 l.sort(key=lambda elem: len(elem.__mro__), reverse=True)
+```
+
+## Marking Errors Handled
+
+As previously mentioned error handlers are called until they are considered
+handled - this is done by returning a boolean.
+
+`True` is returned to indicate that the error was handled, `False` can be
+returned to indicate that the error should not propagate. `None` will not be an
+acceptable value
+
+Using this system, here is an example that looks at an attribute:
+
+```python
+async def handle_error(event, exception: CustomException):
+    if getattr(exception, 'should_handle', False):
+        return False
+
+    ...  # Whatever you want to do when experiencing this error
+
+    # Tell Wumpy that the error has been handled.
+    return True
 ```
